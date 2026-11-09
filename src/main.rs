@@ -9,6 +9,7 @@ mod font_catalog;
 mod localization;
 mod models;
 mod native_interop;
+mod phone_relay;
 mod poller;
 mod providers;
 mod studio_app;
@@ -53,5 +54,6 @@ fn main() {
     if diagnose_enabled {
         diagnose::log("entering window::run");
     }
+    phone_relay::spawn();
     window::run();
 }
