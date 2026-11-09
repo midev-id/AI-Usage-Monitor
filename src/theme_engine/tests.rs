@@ -439,6 +439,8 @@ fn starter_theme_round_trips_and_validates() {
         vec![
             5, 5, 7, 7, // cursor session/weekly, dark/light
             5, 5, 7, 7, // claude session/weekly, dark/light
+            5, 5, 7, 7, // claude fin session/weekly, dark/light
+            10, 10, // claude fin credit overlay, dark/light
             5, 5, 7, 7, // codex session/weekly, dark/light
             5, 5, 7, 7, // antigravity session/weekly, dark/light
             5, 5, 7, 7, // opencode session/weekly, dark/light
@@ -1004,7 +1006,7 @@ fn starter_adapts_width_segments_and_collapsed_provider_rows() {
         ),
         (
             ThemeRuntime::from_providers(ProviderSet::from_enabled(ProviderId::ALL)),
-            1134,
+            1294,
             2,
         ),
     ] {

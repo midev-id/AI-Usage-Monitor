@@ -72,7 +72,9 @@ impl LanguageId {
     pub fn provider_auth_error(self, provider: ProviderId) -> (&'static str, &'static str) {
         let strings = self.strings();
         match provider {
-            ProviderId::Claude => (strings.token_expired_title, strings.token_expired_body),
+            ProviderId::Claude | ProviderId::ClaudeFin => {
+                (strings.token_expired_title, strings.token_expired_body)
+            }
             ProviderId::Codex => (
                 strings.codex_token_expired_title,
                 strings.codex_token_expired_body,

@@ -294,6 +294,7 @@ pub fn rendered_label(
         "Cursor" => language.text("Cursor"),
         "OpenRouter" => language.text("OpenRouter"),
         "OpenCode Zen" => language.text("OpenCode Zen"),
+        "Claude Fin" => language.text("Claude Fin"),
         "Open Dashboard" => language.text("Open Dashboard"),
         "Every minute" => language.text("Every minute"),
         "Every 5 minutes" => language.text("Every 5 minutes"),
@@ -396,6 +397,13 @@ pub fn classic_context_menu() -> ContextMenuDocument {
                 "OpenCode Zen",
                 Action::ToggleProvider {
                     provider: Provider::OpenCodeZen,
+                },
+            ),
+            ContextMenuItem::action(
+                "provider-claude-fin",
+                "Claude Fin",
+                Action::ToggleProvider {
+                    provider: Provider::ClaudeFin,
                 },
             ),
         ],

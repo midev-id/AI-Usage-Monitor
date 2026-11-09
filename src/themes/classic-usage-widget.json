@@ -19,7 +19,7 @@
         "offset_x": 0,
         "offset_y": 0
       },
-      "width": "9 + providers.count * (5 * 16 - 1 + 4 + 62) + max(0, providers.count - 1) * 3 + (providers.opencode.enabled + providers.cursor.enabled) * 28 + (providers.claude.enabled + providers.codex.enabled + providers.antigravity.enabled) * 12",
+      "width": "9 + providers.count * (5 * 16 - 1 + 4 + 62) + max(0, providers.count - 1) * 3 + (providers.opencode.enabled + providers.cursor.enabled) * 28 + (providers.claude.enabled + providers.claude_fin.enabled + providers.codex.enabled + providers.antigravity.enabled) * 12",
       "height": "46",
       "mouse_events": {
         "right_click": "show_context_menu(\"classic-v1\")"
@@ -577,6 +577,448 @@
             "align": "left",
             "color": {
               "color": "#A94F32FF"
+            }
+          }
+        },
+        {
+          "id": "claude-fin-provider",
+          "name": "Claude Fin provider",
+          "render": "providers.claude_fin.enabled",
+          "parent": "provider-row",
+          "width": "30 + 5 * 16 - 1 + 4 + 44",
+          "height": "46"
+        },
+        {
+          "id": "claude-fin-session-percent-dark",
+          "name": "dark Claude Fin 5-hour percent",
+          "render": "system.dark",
+          "parent": "claude-fin-provider",
+          "x": "0",
+          "y": "5",
+          "width": "26",
+          "height": "13",
+          "content": {
+            "type": "text",
+            "template": "{claude_fin.session:usage_badge}",
+            "font_family": "Segoe UI",
+            "font_size": "12",
+            "weight": "medium",
+            "rendering": "clear_type",
+            "contrast": "1",
+            "align": "right",
+            "color": {
+              "color": "#F09A7AFF"
+            }
+          }
+        },
+        {
+          "id": "claude-fin-session-segments-dark",
+          "name": "dark Claude Fin 5-hour segments",
+          "render": "system.dark",
+          "parent": "claude-fin-provider",
+          "y": "5",
+          "width": "5 * 16 - 1",
+          "height": "13",
+          "content": {
+            "type": "progress",
+            "value": "claude_fin.session.percentage",
+            "direction": "left_to_right",
+            "fill": {
+              "color": "#D97757FF"
+            },
+            "track": {
+              "color": "#444444FF"
+            },
+            "corner_radius": "2",
+            "segments": 5,
+            "segments_expression": "5",
+            "segment_gap": "1"
+          },
+          "x": "30"
+        },
+        {
+          "id": "claude-fin-session-value-dark",
+          "name": "dark Claude Fin 5-hour value",
+          "render": "system.dark",
+          "parent": "claude-fin-provider",
+          "x": "30 + 5 * 16 - 1 + 4",
+          "y": "5",
+          "width": "44",
+          "height": "13",
+          "content": {
+            "type": "text",
+            "template": "{claude_fin.session:usage_reset}",
+            "font_family": "Segoe UI",
+            "font_size": "12",
+            "weight": "medium",
+            "rendering": "clear_type",
+            "contrast": "1",
+            "align": "left",
+            "color": {
+              "color": "#F09A7AFF"
+            }
+          }
+        },
+        {
+          "id": "claude-fin-session-percent-light",
+          "name": "light Claude Fin 5-hour percent",
+          "render": "1 - system.dark",
+          "parent": "claude-fin-provider",
+          "x": "0",
+          "y": "5",
+          "width": "26",
+          "height": "13",
+          "content": {
+            "type": "text",
+            "template": "{claude_fin.session:usage_badge}",
+            "font_family": "Segoe UI",
+            "font_size": "12",
+            "weight": "medium",
+            "rendering": "clear_type",
+            "contrast": "1",
+            "align": "right",
+            "color": {
+              "color": "#A94F32FF"
+            }
+          }
+        },
+        {
+          "id": "claude-fin-session-segments-light",
+          "name": "light Claude Fin 5-hour segments",
+          "render": "1 - system.dark",
+          "parent": "claude-fin-provider",
+          "y": "5",
+          "width": "5 * 16 - 1",
+          "height": "13",
+          "content": {
+            "type": "progress",
+            "value": "claude_fin.session.percentage",
+            "direction": "left_to_right",
+            "fill": {
+              "color": "#D97757FF"
+            },
+            "track": {
+              "color": "#AAAAAAFF"
+            },
+            "corner_radius": "2",
+            "segments": 5,
+            "segments_expression": "5",
+            "segment_gap": "1"
+          },
+          "x": "30"
+        },
+        {
+          "id": "claude-fin-session-value-light",
+          "name": "light Claude Fin 5-hour value",
+          "render": "1 - system.dark",
+          "parent": "claude-fin-provider",
+          "x": "30 + 5 * 16 - 1 + 4",
+          "y": "5",
+          "width": "44",
+          "height": "13",
+          "content": {
+            "type": "text",
+            "template": "{claude_fin.session:usage_reset}",
+            "font_family": "Segoe UI",
+            "font_size": "12",
+            "weight": "medium",
+            "rendering": "clear_type",
+            "contrast": "1",
+            "align": "left",
+            "color": {
+              "color": "#A94F32FF"
+            }
+          }
+        },
+        {
+          "id": "claude-fin-weekly-percent-dark",
+          "name": "dark Claude Fin 7-day percent",
+          "render": "(system.dark) && !claude_fin.credits.available",
+          "parent": "claude-fin-provider",
+          "x": "0",
+          "y": "28",
+          "width": "26",
+          "height": "13",
+          "content": {
+            "type": "text",
+            "template": "{claude_fin.weekly:usage_badge}",
+            "font_family": "Segoe UI",
+            "font_size": "12",
+            "weight": "medium",
+            "rendering": "clear_type",
+            "contrast": "1",
+            "align": "right",
+            "color": {
+              "color": "#F09A7AFF"
+            }
+          }
+        },
+        {
+          "id": "claude-fin-weekly-segments-dark",
+          "name": "dark Claude Fin 7-day segments",
+          "render": "system.dark",
+          "parent": "claude-fin-provider",
+          "y": "28",
+          "width": "5 * 16 - 1",
+          "height": "13",
+          "content": {
+            "type": "progress",
+            "value": "claude_fin.weekly.percentage",
+            "direction": "left_to_right",
+            "fill": {
+              "color": "#D97757FF"
+            },
+            "track": {
+              "color": "#444444FF"
+            },
+            "corner_radius": "2",
+            "segments": 7,
+            "segments_expression": "7",
+            "segment_gap": "1"
+          },
+          "x": "30"
+        },
+        {
+          "id": "claude-fin-weekly-value-dark",
+          "name": "dark Claude Fin 7-day value",
+          "render": "(system.dark) && !claude_fin.credits.available",
+          "parent": "claude-fin-provider",
+          "x": "30 + 5 * 16 - 1 + 4",
+          "y": "28",
+          "width": "44",
+          "height": "13",
+          "content": {
+            "type": "text",
+            "template": "{claude_fin.weekly:usage_reset}",
+            "font_family": "Segoe UI",
+            "font_size": "12",
+            "weight": "medium",
+            "rendering": "clear_type",
+            "contrast": "1",
+            "align": "left",
+            "color": {
+              "color": "#F09A7AFF"
+            }
+          }
+        },
+        {
+          "id": "claude-fin-weekly-percent-light",
+          "name": "light Claude Fin 7-day percent",
+          "render": "(1 - system.dark) && !claude_fin.credits.available",
+          "parent": "claude-fin-provider",
+          "x": "0",
+          "y": "28",
+          "width": "26",
+          "height": "13",
+          "content": {
+            "type": "text",
+            "template": "{claude_fin.weekly:usage_badge}",
+            "font_family": "Segoe UI",
+            "font_size": "12",
+            "weight": "medium",
+            "rendering": "clear_type",
+            "contrast": "1",
+            "align": "right",
+            "color": {
+              "color": "#A94F32FF"
+            }
+          }
+        },
+        {
+          "id": "claude-fin-weekly-segments-light",
+          "name": "light Claude Fin 7-day segments",
+          "render": "1 - system.dark",
+          "parent": "claude-fin-provider",
+          "y": "28",
+          "width": "5 * 16 - 1",
+          "height": "13",
+          "content": {
+            "type": "progress",
+            "value": "claude_fin.weekly.percentage",
+            "direction": "left_to_right",
+            "fill": {
+              "color": "#D97757FF"
+            },
+            "track": {
+              "color": "#AAAAAAFF"
+            },
+            "corner_radius": "2",
+            "segments": 7,
+            "segments_expression": "7",
+            "segment_gap": "1"
+          },
+          "x": "30"
+        },
+        {
+          "id": "claude-fin-weekly-value-light",
+          "name": "light Claude Fin 7-day value",
+          "render": "(1 - system.dark) && !claude_fin.credits.available",
+          "parent": "claude-fin-provider",
+          "x": "30 + 5 * 16 - 1 + 4",
+          "y": "28",
+          "width": "44",
+          "height": "13",
+          "content": {
+            "type": "text",
+            "template": "{claude_fin.weekly:usage_reset}",
+            "font_family": "Segoe UI",
+            "font_size": "12",
+            "weight": "medium",
+            "rendering": "clear_type",
+            "contrast": "1",
+            "align": "left",
+            "color": {
+              "color": "#A94F32FF"
+            }
+          }
+        },
+        {
+          "id": "claude-fin-credits-percent-dark",
+          "name": "dark Claude Fin credit percent",
+          "render": "(system.dark) && claude_fin.credits.available",
+          "parent": "claude-fin-provider",
+          "x": "0",
+          "y": "28",
+          "width": "26",
+          "height": "13",
+          "content": {
+            "type": "text",
+            "template": "{claude_fin.credits.percentage:0}%",
+            "font_family": "Segoe UI",
+            "font_size": "12",
+            "weight": "medium",
+            "rendering": "clear_type",
+            "contrast": "1",
+            "align": "right",
+            "color": {
+              "color": "#F5A623FF",
+              "opacity": "1"
+            }
+          }
+        },
+        {
+          "id": "claude-fin-credits-segments-dark",
+          "name": "dark Claude Fin credit overlay",
+          "render": "(system.dark) && claude_fin.credits.available",
+          "parent": "claude-fin-provider",
+          "y": "28",
+          "width": "5 * 16 - 1",
+          "height": "13",
+          "content": {
+            "type": "progress",
+            "value": "claude_fin.credits.percentage",
+            "direction": "left_to_right",
+            "fill": {
+              "color": "#F5A623FF",
+              "opacity": "1"
+            },
+            "track": {
+              "color": "#00000000",
+              "opacity": "0"
+            },
+            "corner_radius": "2",
+            "segments": 10,
+            "segments_expression": "5",
+            "segment_gap": "1"
+          },
+          "x": "30"
+        },
+        {
+          "id": "claude-fin-credits-value-dark",
+          "name": "dark Claude Fin credit balance",
+          "render": "(system.dark) && claude_fin.credits.available",
+          "parent": "claude-fin-provider",
+          "x": "30 + 5 * 16 - 1 + 4",
+          "y": "28",
+          "width": "44",
+          "height": "13",
+          "content": {
+            "type": "text",
+            "template": "${claude_fin.credits.balance:0.00}",
+            "font_family": "Segoe UI",
+            "font_size": "12",
+            "weight": "medium",
+            "rendering": "clear_type",
+            "contrast": "1",
+            "align": "left",
+            "color": {
+              "color": "#F5A623FF",
+              "opacity": "1"
+            }
+          }
+        },
+        {
+          "id": "claude-fin-credits-percent-light",
+          "name": "light Claude Fin credit percent",
+          "render": "(1 - system.dark) && claude_fin.credits.available",
+          "parent": "claude-fin-provider",
+          "x": "0",
+          "y": "28",
+          "width": "26",
+          "height": "13",
+          "content": {
+            "type": "text",
+            "template": "{claude_fin.credits.percentage:0}%",
+            "font_family": "Segoe UI",
+            "font_size": "12",
+            "weight": "medium",
+            "rendering": "clear_type",
+            "contrast": "1",
+            "align": "right",
+            "color": {
+              "color": "#C77700FF",
+              "opacity": "1"
+            }
+          }
+        },
+        {
+          "id": "claude-fin-credits-segments-light",
+          "name": "light Claude Fin credit overlay",
+          "render": "(1 - system.dark) && claude_fin.credits.available",
+          "parent": "claude-fin-provider",
+          "y": "28",
+          "width": "5 * 16 - 1",
+          "height": "13",
+          "content": {
+            "type": "progress",
+            "value": "claude_fin.credits.percentage",
+            "direction": "left_to_right",
+            "fill": {
+              "color": "#C77700FF",
+              "opacity": "1"
+            },
+            "track": {
+              "color": "#00000000",
+              "opacity": "0"
+            },
+            "corner_radius": "2",
+            "segments": 10,
+            "segments_expression": "5",
+            "segment_gap": "1"
+          },
+          "x": "30"
+        },
+        {
+          "id": "claude-fin-credits-value-light",
+          "name": "light Claude Fin credit balance",
+          "render": "(1 - system.dark) && claude_fin.credits.available",
+          "parent": "claude-fin-provider",
+          "x": "30 + 5 * 16 - 1 + 4",
+          "y": "28",
+          "width": "44",
+          "height": "13",
+          "content": {
+            "type": "text",
+            "template": "${claude_fin.credits.balance:0.00}",
+            "font_family": "Segoe UI",
+            "font_size": "12",
+            "weight": "medium",
+            "rendering": "clear_type",
+            "contrast": "1",
+            "align": "left",
+            "color": {
+              "color": "#C77700FF",
+              "opacity": "1"
             }
           }
         },

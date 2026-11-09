@@ -85,6 +85,34 @@ pub(super) fn poll_claude_code() -> Result<UsageData, PollError> {
     fetch_usage_with_fallback(&creds.access_token)
 }
 
+/// Second Claude account kept in its own config dir (`CLAUDE_CONFIG_DIR=~/.claude-fin`).
+pub(super) fn poll_claude_fin() -> Result<UsageData, PollError> {
+    let source = claude_fin_credential_source().ok_or(PollError::NoCredentials)?;
+    let mut creds = read_credentials_from_source(&source).ok_or(PollError::NoCredentials)?;
+    if is_token_expired(creds.expires_at) {
+        cli_refresh_token(&source);
+        creds = read_credentials_from_source(&source)
+            .filter(|c| !is_token_expired(c.expires_at))
+            .ok_or(PollError::TokenExpired)?;
+    }
+    fetch_usage_with_fallback(&creds.access_token)
+}
+
+pub(super) fn claude_fin_credential_watch_snapshot(_all_sources: bool) -> Vec<String> {
+    claude_fin_credential_source()
+        .and_then(|source| credential_watch_signature(&source))
+        .into_iter()
+        .collect()
+}
+
+fn claude_fin_credential_source() -> Option<CredentialSource> {
+    let dir = match crate::app_settings::load_settings().claude_fin_dir {
+        Some(dir) if !dir.trim().is_empty() => PathBuf::from(dir.trim()),
+        _ => dirs::home_dir()?.join(".claude-fin"),
+    };
+    Some(CredentialSource::Windows(dir.join(".credentials.json")))
+}
+
 pub(super) fn fetch_usage_with_fallback(token: &str) -> Result<UsageData, PollError> {
     // Try the dedicated usage endpoint first
     if let Some(data) = try_usage_endpoint(token)? {
@@ -341,7 +369,7 @@ fn refresh_or_fallback(mut credentials: Credentials) -> Result<Credentials, Poll
 
 fn cli_refresh_token(source: &CredentialSource) {
     match source {
-        CredentialSource::Windows(_) => cli_refresh_windows_token(),
+        CredentialSource::Windows(path) => cli_refresh_windows_token(path),
         // The desktop app owns this token and refreshes it itself, so there is
         // nothing to drive from here; re-reading the cache is the whole retry.
         CredentialSource::DesktopApp(_) => {
@@ -351,7 +379,7 @@ fn cli_refresh_token(source: &CredentialSource) {
     }
 }
 
-fn cli_refresh_windows_token() {
+fn cli_refresh_windows_token(credentials_path: &Path) {
     let claude_path = resolve_windows_claude_path();
     let is_cmd = claude_path.to_lowercase().ends_with(".cmd");
     diagnose::log(format!(
@@ -368,6 +396,14 @@ fn cli_refresh_windows_token() {
         command.args(args);
         command
     };
+    // Only a non-default dir gets CLAUDE_CONFIG_DIR: setting it to ~/.claude
+    // would move Claude Code's ~/.claude.json lookup into that folder.
+    let config_dir = credentials_path.parent();
+    if config_dir != dirs::home_dir().map(|home| home.join(".claude")).as_deref() {
+        if let Some(dir) = config_dir {
+            command.env("CLAUDE_CONFIG_DIR", dir);
+        }
+    }
     command
         .env_remove("CLAUDECODE")
         .env_remove("CLAUDE_CODE_ENTRYPOINT")

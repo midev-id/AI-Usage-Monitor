@@ -62,6 +62,11 @@ pub struct SettingsFile {
     show_openrouter: bool,
     #[serde(default)]
     show_opencode_zen: bool,
+    #[serde(default)]
+    show_claude_fin: bool,
+    /// Config dir of the second Claude account; unset means `~/.claude-fin`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub claude_fin_dir: Option<String>,
     #[serde(default = "default_true")]
     pub custom_theme_enabled: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -91,6 +96,8 @@ impl Default for SettingsFile {
             show_cursor: false,
             show_openrouter: false,
             show_opencode_zen: false,
+            show_claude_fin: false,
+            claude_fin_dir: None,
             custom_theme_enabled: true,
             active_theme_path: None,
             dashboard_width: None,
@@ -167,6 +174,7 @@ impl SettingsFile {
             ProviderId::Cursor => self.show_cursor,
             ProviderId::OpenRouter => self.show_openrouter,
             ProviderId::OpenCodeZen => self.show_opencode_zen,
+            ProviderId::ClaudeFin => self.show_claude_fin,
         }
     }
 
@@ -179,6 +187,7 @@ impl SettingsFile {
             ProviderId::Cursor => self.show_cursor = enabled,
             ProviderId::OpenRouter => self.show_openrouter = enabled,
             ProviderId::OpenCodeZen => self.show_opencode_zen = enabled,
+            ProviderId::ClaudeFin => self.show_claude_fin = enabled,
         }
     }
 
