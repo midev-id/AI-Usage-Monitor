@@ -85,10 +85,11 @@ class RingView(ctx: Context, val provider: Provider) : View(ctx) {
         val filledDeg = ((sec?.pct ?: 0.0) / 100.0).coerceIn(0.0, 1.0).toFloat() * 360f
         for (i in 0 until parts) {
             val start = -90f + i * seg + gap / 2
-            // Track: dark base so the ring reads on light wallpapers, tinted on top.
-            arc.color = 0x66000000
+            // Neutral grey track that reads on light and dark wallpapers; only
+            // the used share carries the provider colour.
+            arc.color = 0x73000000
             canvas.drawArc(oval, start, sweep, false, arc)
-            arc.color = withAlpha(provider.fill, 0x55)
+            arc.color = 0x26FFFFFF
             canvas.drawArc(oval, start, sweep, false, arc)
             val filled = (filledDeg - i * seg - gap / 2).coerceIn(0f, sweep)
             if (filled > 0f) {
@@ -118,7 +119,6 @@ class RingView(ctx: Context, val provider: Provider) : View(ctx) {
         const val SESSION_SEC = 5 * 3600L
         const val WEEK_SEC = 7 * 86_400L
         fun nowSec() = System.currentTimeMillis() / 1000
-        fun withAlpha(color: Int, a: Int) = (color and 0x00FFFFFF) or (a shl 24)
     }
 }
 
