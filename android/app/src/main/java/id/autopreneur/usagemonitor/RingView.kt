@@ -138,6 +138,14 @@ class EdgeBar(ctx: Context) : View(ctx) {
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val rect = RectF()
 
+    override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
+        super.onLayout(changed, l, t, r, b)
+        // Keep the system back gesture from stealing swipes that start on the bar.
+        if (android.os.Build.VERSION.SDK_INT >= 29) {
+            systemGestureExclusionRects = listOf(android.graphics.Rect(0, 0, width, height))
+        }
+    }
+
     override fun onDraw(canvas: Canvas) {
         val w = (4 + 2 * lift) * d
         val edgeX = if (onRight) width - w else 0f
@@ -204,7 +212,7 @@ class Overlay(private val ctx: Context) {
         WindowManager.LayoutParams.WRAP_CONTENT,
         WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH,
     )
-    private val barLp = params(dp(28), dp(180), 0).apply {
+    private val barLp = params(dp(44), dp(180), 0).apply {
         y = prefs.getInt("bar_y", dp(240))
     }
 
@@ -373,7 +381,7 @@ class Overlay(private val ctx: Context) {
                     if (cancelled) return true
                     val inward = if (right) -dx else dx
                     if (abs(dy) > dp(8) || inward > dp(8)) v.removeCallbacks(liftNow)
-                    if (inward > dp(32)) {
+                    if (inward > dp(24)) {
                         cancelled = true
                         showPanel()
                     }
