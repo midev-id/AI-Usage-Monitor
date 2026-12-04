@@ -10,8 +10,24 @@ android {
         applicationId = "id.autopreneur.usagemonitor"
         minSdk = 26
         targetSdk = 34
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 2
+        versionName = "0.2.0"
+    }
+    signingConfigs {
+        // Fixed key from CI secrets, so each new APK installs over the last one.
+        create("fixed") {
+            storeFile = file(System.getenv("ANDROID_KEYSTORE_FILE") ?: "missing.p12")
+            storePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")
+            keyAlias = "upload"
+            keyPassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")
+            storeType = "pkcs12"
+        }
+    }
+    buildTypes {
+        release {
+            isMinifyEnabled = false
+            signingConfig = signingConfigs.getByName("fixed")
+        }
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
