@@ -30,3 +30,4 @@ AGENTS.md
 # Android
 android/.gradle/
 android/**/build/
+android/dist/
