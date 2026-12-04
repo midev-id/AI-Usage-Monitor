@@ -58,7 +58,7 @@ class RingView(ctx: Context, val provider: Provider) : View(ctx) {
     var session: Section? = null
     var weekly: Section? = null
     var stale = false
-    var selected = false
+    var picked = false
 
     private val d = resources.displayMetrics.density
     private val ring = 64 * d
@@ -88,7 +88,7 @@ class RingView(ctx: Context, val provider: Provider) : View(ctx) {
     override fun onDraw(canvas: Canvas) {
         alpha = if (stale) 0.45f else 1f
         val c = width / 2f
-        if (selected) canvas.drawCircle(c, c, c, halo)
+        if (picked) canvas.drawCircle(c, c, c, halo)
         val outer = ring / 2 - stroke / 2 - d
         draw(canvas, c, outer, 7, weekly, WEEK_SEC)
         draw(canvas, c, outer - stroke - 2 * d, 5, session, SESSION_SEC)
@@ -278,7 +278,7 @@ class Overlay(private val ctx: Context) {
 
     private fun refreshBar() {
         val key = prefs.getString("sel", null)?.takeIf { it in rings } ?: rings.keys.firstOrNull()
-        rings.forEach { (k, v) -> v.selected = k == key; v.invalidate() }
+        rings.forEach { (k, v) -> v.picked = k == key; v.invalidate() }
         val ring = rings[key] ?: return
         bar.color = ring.provider.fill
         bar.used = ((ring.weekly?.pct ?: 0.0) / 100.0).toFloat().coerceIn(0f, 1f)
