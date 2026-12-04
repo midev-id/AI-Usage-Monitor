@@ -1,16 +1,22 @@
 package id.autopreneur.usagemonitor
 
 import android.app.Activity
+import android.content.Intent
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
 import android.text.InputType
+import android.view.View
 import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.TextView
 
-/** One field: the PC relay URL. Saving (re)starts the notification service. */
+/** Relay URL, overlay permission, start/stop. */
 class MainActivity : Activity() {
+    private lateinit var grant: Button
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (Build.VERSION.SDK_INT >= 33) {
@@ -22,13 +28,25 @@ class MainActivity : Activity() {
             setText(UsageService.relayUrl(this@MainActivity))
             inputType = InputType.TYPE_TEXT_VARIATION_URI
         }
+        grant = Button(this).apply {
+            text = "Izinkan tampil di atas aplikasi lain"
+            setOnClickListener {
+                startActivity(
+                    Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName"))
+                )
+            }
+        }
         val save = Button(this).apply {
-            text = "Simpan & jalankan"
+            text = "Simpan & tampilkan cincin"
             setOnClickListener {
                 prefs.edit().putString(UsageService.KEY_URL, url.text.toString().trim()).apply()
                 UsageService.start(this@MainActivity)
                 finish()
             }
+        }
+        val stop = Button(this).apply {
+            text = "Sembunyikan cincin"
+            setOnClickListener { UsageService.stop(this@MainActivity) }
         }
         setContentView(LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -37,7 +55,21 @@ class MainActivity : Activity() {
                 text = "Alamat monitor PC (IP Tailscale PC, port 8765):"
             })
             addView(url)
+            addView(grant)
             addView(save)
+            addView(stop)
+            addView(TextView(this@MainActivity).apply {
+                setPadding(0, pad, 0, 0)
+                text = "Cincin dalam: limit 5 jam (5 bagian). Cincin luar: limit 7 hari (7 bagian).\n" +
+                    "Isi = persen terpakai. Titik putih = posisi waktu sekarang; " +
+                    "kalau isi melewati titik, limit habis sebelum reset.\n" +
+                    "Geser untuk memindah, ketuk untuk detail."
+            })
         })
+    }
+
+    override fun onResume() {
+        super.onResume()
+        grant.visibility = if (Settings.canDrawOverlays(this)) View.GONE else View.VISIBLE
     }
 }
