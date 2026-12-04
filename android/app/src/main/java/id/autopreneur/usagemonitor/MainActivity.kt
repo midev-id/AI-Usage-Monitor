@@ -60,10 +60,10 @@ class MainActivity : Activity() {
             addView(stop)
             addView(TextView(this@MainActivity).apply {
                 setPadding(0, pad, 0, 0)
-                text = "Cincin dalam: limit 5 jam (5 bagian). Cincin luar: limit 7 hari (7 bagian).\n" +
-                    "Isi = persen terpakai. Titik putih = posisi waktu sekarang; " +
-                    "kalau isi melewati titik, limit habis sebelum reset.\n" +
-                    "Geser untuk memindah, ketuk untuk detail."
+                text = "Cincin dalam: limit 5 jam. Cincin luar: limit 7 hari. Tengah: sisa waktu reset 5 jam.\n" +
+                    "Warna = terpakai. Putih lembut = waktu berjalan; masih kelihatan berarti ada sisa, tertutup berarti boros.\n" +
+                    "Ketuk cincin untuk memilih model di garis samping. Ketuk luar kontainer untuk menyembunyikan.\n" +
+                    "Tarik garis ke dalam untuk membuka. Tahan lama garis untuk memindah."
             })
         })
     }

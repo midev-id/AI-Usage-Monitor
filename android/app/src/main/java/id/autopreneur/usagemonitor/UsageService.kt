@@ -76,7 +76,7 @@ class UsageService : Service() {
     private fun notifyStatus(json: JSONObject?) {
         val status = when {
             json == null -> "PC tidak terjangkau, cincin diredupkan"
-            RingView.nowSec() - json.optLong("updated_unix") > STALE_SEC -> "Data lama, monitor PC berhenti?"
+            nowSec() - json.optLong("updated_unix") > STALE_SEC -> "Data lama, monitor PC berhenti?"
             else -> "Terhubung ke PC"
         }
         getSystemService(NotificationManager::class.java).notify(NOTIF_ID, build(status))
@@ -116,17 +116,11 @@ class UsageService : Service() {
             ctx.stopService(Intent(ctx, UsageService::class.java))
         }
 
-        fun countdown(resetSec: Long?): String {
-            if (resetSec == null || resetSec == 0L) return "–"
-            val left = (resetSec - RingView.nowSec()).coerceAtLeast(0)
-            val d = left / 86_400
-            val h = left % 86_400 / 3600
-            val m = left % 3600 / 60
-            return when {
-                d > 0 -> "${d}h ${h}j"
-                h > 0 -> "${h}j ${m}m"
-                else -> "${m}m"
-            }
+        /** Time until reset, rounded down: "4h" from one hour up, else "30m". */
+        fun shortLeft(resetSec: Long?): String {
+            if (resetSec == null) return "–"
+            val left = (resetSec - nowSec()).coerceAtLeast(0)
+            return if (left >= 3600) "${left / 3600}h" else "${maxOf(1, left / 60)}m"
         }
     }
 }
