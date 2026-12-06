@@ -234,6 +234,7 @@ class Overlay(private val ctx: Context) {
             return false
         }
     }.apply {
+        requestWindowFeature(android.view.Window.FEATURE_NO_TITLE)
         setContentView(content)
         window!!.apply {
             setType(WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY)
@@ -362,6 +363,9 @@ class Overlay(private val ctx: Context) {
     private fun placePanel(animate: Boolean) {
         val (w, h) = panelSize()
         val lp = panel.window!!.attributes
+        // Exact size: WRAP_CONTENT lets the dialog theme's minimum width stretch the glass.
+        lp.width = w
+        lp.height = h
         lp.y = (barLp.y + barLp.height / 2 - h / 2).coerceIn(dp(20), maxOf(dp(20), screenH - h - dp(20)))
         val to = if (right) screenW - w - dp(10) else dp(10)
         if (!animate) {
