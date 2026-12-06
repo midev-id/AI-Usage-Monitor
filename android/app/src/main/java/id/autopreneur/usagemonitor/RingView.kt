@@ -266,18 +266,18 @@ class Overlay(private val ctx: Context) {
         applyGlass()
     }
 
-    /** More see-through when the system can blur behind it, denser when it cannot. */
+    /** The earlier dark glass, with the system blur behind it where the device allows. */
     private fun applyGlass() {
         val blur = Build.VERSION.SDK_INT >= 31 && wm.isCrossWindowBlurEnabled
         val glass = GradientDrawable(
             GradientDrawable.Orientation.TOP_BOTTOM,
-            if (blur) intArrayOf(0x6648494F, 0x4D1C1E24) else intArrayOf(0xD03C3F48.toInt(), 0xC822242A.toInt()),
+            intArrayOf(0xD03C3F48.toInt(), 0xC822242A.toInt()),
         ).apply {
             cornerRadius = 40 * d
             setStroke(dp(1), 0x47FFFFFF)
         }
         panel.window!!.setBackgroundDrawable(glass)
-        if (blur) panel.window!!.setBackgroundBlurRadius(dp(40))
+        if (blur) panel.window!!.setBackgroundBlurRadius(dp(80))
     }
 
     fun show(json: JSONObject?, link: Link) {
