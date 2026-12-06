@@ -69,7 +69,9 @@ class MainActivity : Activity() {
                 setPadding(0, pad, 0, 0)
                 val full = runCatching { Build.VERSION::class.java.getField("SDK_INT_FULL").getInt(null) }.getOrNull()
                 text = "Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT}${full?.let { ", full $it" } ?: ""}). " +
-                    "API kaca backdrop: " + if (BackdropBox.SET_BACKDROP != null) "ADA, sedang dicoba di kontainer" else "tidak ada"
+                    "API kaca backdrop: " + if (BackdropBox.SET_BACKDROP != null) "ADA, sedang dicoba di kontainer" else "tidak ada" +
+                    ". Blur jendela: " + if (Build.VERSION.SDK_INT >= 31 &&
+                        getSystemService(android.view.WindowManager::class.java).isCrossWindowBlurEnabled) "aktif" else "dimatikan sistem"
             })
             addView(TextView(this@MainActivity).apply {
                 setPadding(0, pad, 0, 0)

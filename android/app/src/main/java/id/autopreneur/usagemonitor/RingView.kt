@@ -103,8 +103,9 @@ class RingView(ctx: Context, val provider: Provider) : View(ctx) {
         val outer = ring / 2 - stroke / 2 - d
         draw(canvas, c, outer, 7, weekly, WEEK_SEC)
         draw(canvas, c, outer - stroke - 2 * d, 5, session, SESSION_SEC)
-        val centre = if (stale) "lama" else UsageService.shortLeft(session?.resetSec)
-        canvas.drawText(centre, c, c + 1 * d, big)
+        canvas.drawText(UsageService.shortLeft(session?.resetSec), c, c + 1 * d, big)
+        // Stale (PC could not refresh this provider): the model name goes grey, figures stay.
+        small.color = if (stale) Color.rgb(150, 153, 160) else Color.WHITE
         canvas.drawText(provider.short, c, c + 11 * d, small)
     }
 
