@@ -11,6 +11,9 @@ import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.PixelFormat
 import android.graphics.Rect
+import android.graphics.RenderEffect
+import android.graphics.RenderNode
+import android.graphics.Shader
 import android.graphics.RectF
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
@@ -214,7 +217,7 @@ class Overlay(private val ctx: Context) {
         maxWidth = dp(170)
         setPadding(dp(6), dp(4), dp(6), dp(4))
     }
-    private val content = LinearLayout(ctx).apply {
+    private val content = BackdropBox(ctx).apply {
         orientation = LinearLayout.VERTICAL
         setPadding(dp(10), dp(14), dp(10), dp(14))
         addView(ringBox)
@@ -480,5 +483,35 @@ class Overlay(private val ctx: Context) {
                 start()
             }
         }
+    }
+}
+
+/**
+ * Test of Android 17 QPR2's RenderNode.setBackdropRenderEffect (API 37.2):
+ * blurs whatever is drawn behind the panel, if the platform hands it other
+ * apps' pixels. Called by reflection so the app still builds against SDK 34.
+ */
+class BackdropBox(ctx: Context) : LinearLayout(ctx) {
+    private val node = if (Build.VERSION.SDK_INT >= 31) RenderNode("backdrop") else null
+
+    init { setWillNotDraw(false) }
+
+    override fun draw(canvas: Canvas) {
+        val set = SET_BACKDROP
+        if (node != null && set != null && canvas.isHardwareAccelerated && Build.VERSION.SDK_INT >= 31) {
+            val r = 30 * resources.displayMetrics.density
+            node.setPosition(0, 0, width, height)
+            set.invoke(node, RenderEffect.createBlurEffect(r, r, Shader.TileMode.CLAMP))
+            node.beginRecording().drawColor(0x14FFFFFF)
+            node.endRecording()
+            canvas.drawRenderNode(node)
+        }
+        super.draw(canvas)
+    }
+
+    companion object {
+        val SET_BACKDROP = if (Build.VERSION.SDK_INT >= 31) runCatching {
+            RenderNode::class.java.getMethod("setBackdropRenderEffect", RenderEffect::class.java)
+        }.getOrNull() else null
     }
 }

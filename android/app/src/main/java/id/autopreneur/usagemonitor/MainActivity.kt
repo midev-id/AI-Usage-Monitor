@@ -67,6 +67,12 @@ class MainActivity : Activity() {
             addView(boot)
             addView(TextView(this@MainActivity).apply {
                 setPadding(0, pad, 0, 0)
+                val full = runCatching { Build.VERSION::class.java.getField("SDK_INT_FULL").getInt(null) }.getOrNull()
+                text = "Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT}${full?.let { ", full $it" } ?: ""}). " +
+                    "API kaca backdrop: " + if (BackdropBox.SET_BACKDROP != null) "ADA, sedang dicoba di kontainer" else "tidak ada"
+            })
+            addView(TextView(this@MainActivity).apply {
+                setPadding(0, pad, 0, 0)
                 text = "Cincin dalam: limit 5 jam. Cincin luar: limit 7 hari. Tengah: sisa waktu reset 5 jam.\n" +
                     "Warna = terpakai. Putih lembut = waktu berjalan; masih kelihatan berarti ada sisa, tertutup berarti boros.\n" +
                     "Ketuk cincin untuk memilih model di garis samping. Ketuk luar kontainer untuk menyembunyikan.\n" +
