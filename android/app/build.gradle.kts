@@ -10,8 +10,8 @@ android {
         applicationId = "id.autopreneur.usagemonitor"
         minSdk = 26
         targetSdk = 34
-        versionCode = 3
-        versionName = "0.3.0"
+        versionCode = 4
+        versionName = "0.3.1"
     }
     signingConfigs {
         // Fixed key from CI secrets, so each new APK installs over the last one.
