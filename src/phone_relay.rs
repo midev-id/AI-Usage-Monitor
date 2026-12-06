@@ -14,7 +14,7 @@ const CREATE_NO_WINDOW: u32 = 0x08000000;
 
 pub fn spawn() {
     std::thread::spawn(|| loop {
-        // ponytail: re-detects the IP every minute until Tailscale is up; no hot rebind if the IP changes later.
+        // ponytail: re-detects the IP every 5 s until Tailscale is up; no hot rebind if the IP changes later.
         if let Some(ip) = tailscale_ip() {
             match TcpListener::bind((ip.as_str(), PORT)) {
                 Ok(listener) => {
@@ -24,7 +24,7 @@ pub fn spawn() {
                 Err(error) => crate::diagnose::log_error("phone relay bind failed", error),
             }
         }
-        std::thread::sleep(Duration::from_secs(60));
+        std::thread::sleep(Duration::from_secs(5));
     });
 }
 

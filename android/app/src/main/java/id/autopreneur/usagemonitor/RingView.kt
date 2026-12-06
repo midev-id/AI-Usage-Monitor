@@ -1,17 +1,23 @@
 package id.autopreneur.usagemonitor
 
+import android.animation.Animator
+import android.animation.AnimatorListenerAdapter
 import android.animation.ValueAnimator
 import android.annotation.SuppressLint
+import android.app.Dialog
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.PixelFormat
+import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.os.Build
 import android.provider.Settings
 import android.view.Gravity
+import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
@@ -19,6 +25,7 @@ import android.view.WindowManager
 import android.view.animation.DecelerateInterpolator
 import android.view.animation.OvershootInterpolator
 import android.widget.LinearLayout
+import android.widget.TextView
 import org.json.JSONObject
 import kotlin.math.abs
 
@@ -42,9 +49,10 @@ const val SESSION_SEC = 5 * 3600L
 const val WEEK_SEC = 7 * 86_400L
 fun nowSec() = System.currentTimeMillis() / 1000
 
+// Rings and bar are solid; only the container is see-through.
+val TRACK_COLOR = Color.rgb(74, 77, 85)
 /** Soft white: time already elapsed in the window, drawn behind the usage fill. */
-const val ELAPSED_COLOR = 0x61FFFFFF
-const val TRACK_COLOR = 0x38FFFFFF
+val ELAPSED_COLOR = Color.rgb(178, 181, 189)
 
 /**
  * Inner ring = 5-hour window in 5 parts, outer = 7-day window in 7 parts.
@@ -57,6 +65,7 @@ const val TRACK_COLOR = 0x38FFFFFF
 class RingView(ctx: Context, val provider: Provider) : View(ctx) {
     var session: Section? = null
     var weekly: Section? = null
+    /** The PC could not refresh this provider; figures are from an earlier poll. */
     var stale = false
     var picked = false
 
@@ -86,13 +95,13 @@ class RingView(ctx: Context, val provider: Provider) : View(ctx) {
     }
 
     override fun onDraw(canvas: Canvas) {
-        alpha = if (stale) 0.45f else 1f
         val c = width / 2f
         if (picked) canvas.drawCircle(c, c, c, halo)
         val outer = ring / 2 - stroke / 2 - d
         draw(canvas, c, outer, 7, weekly, WEEK_SEC)
         draw(canvas, c, outer - stroke - 2 * d, 5, session, SESSION_SEC)
-        canvas.drawText(UsageService.shortLeft(session?.resetSec), c, c + 1 * d, big)
+        val centre = if (stale) "lama" else UsageService.shortLeft(session?.resetSec)
+        canvas.drawText(centre, c, c + 1 * d, big)
         canvas.drawText(provider.short, c, c + 11 * d, small)
     }
 
@@ -124,12 +133,14 @@ class RingView(ctx: Context, val provider: Provider) : View(ctx) {
 
 /**
  * The hidden state: a thin 7-day usage bar flush with the screen edge.
- * `lift` (0..1) animates it off the edge while it is being moved.
+ * `lift` (0..1) animates it off the edge while it is being moved. With
+ * `broken` it shows only an empty track, so no figures are implied.
  */
 class EdgeBar(ctx: Context) : View(ctx) {
     var color = Color.WHITE
     var used = 0f
     var elapsed = 0f
+    var broken = false
     var onRight = true
     var lift = 0f
         set(v) { field = v; invalidate() }
@@ -141,8 +152,8 @@ class EdgeBar(ctx: Context) : View(ctx) {
     override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
         super.onLayout(changed, l, t, r, b)
         // Keep the system back gesture from stealing swipes that start on the bar.
-        if (android.os.Build.VERSION.SDK_INT >= 29) {
-            systemGestureExclusionRects = listOf(android.graphics.Rect(0, 0, width, height))
+        if (Build.VERSION.SDK_INT >= 29) {
+            systemGestureExclusionRects = listOf(Rect(0, 0, width, height))
         }
     }
 
@@ -158,9 +169,11 @@ class EdgeBar(ctx: Context) : View(ctx) {
             rect.set(x, top, x + w, h)
             canvas.drawRoundRect(rect, radius, radius, paint)
         }
-        bar(0f, 0x73282A30)
-        if (elapsed > 0f) bar(h * (1 - elapsed), ELAPSED_COLOR)
-        if (used > 0f) bar(h * (1 - used), color)
+        bar(0f, Color.rgb(58, 60, 67))
+        if (!broken) {
+            if (elapsed > 0f) bar(h * (1 - elapsed), ELAPSED_COLOR)
+            if (used > 0f) bar(h * (1 - used), color)
+        }
         if (lift > 0f) {
             paint.style = Paint.Style.STROKE
             paint.strokeWidth = d
@@ -172,10 +185,14 @@ class EdgeBar(ctx: Context) : View(ctx) {
     }
 }
 
+/** Connection state shown by the overlay and the notifications. */
+data class Link(val ok: Boolean, val title: String = "", val hint: String = "")
+
 /**
  * All rings in one floating glass container. Tap outside hides it into the
  * edge bar; drag the bar inward to bring it back at the bar's height; hold
  * the bar to lift it off the edge and move it, it snaps to the nearer side.
+ * While the PC cannot be reached the rings are replaced by the reason.
  */
 @SuppressLint("ClickableViewAccessibility")
 class Overlay(private val ctx: Context) {
@@ -188,57 +205,98 @@ class Overlay(private val ctx: Context) {
     private var right = prefs.getString("side", "right") == "right"
     private var started = false
     private var panelShown = false
+    private var link = Link(ok = false, title = "Menghubungkan ke PC…")
 
-    private val panel = LinearLayout(ctx).apply {
+    private val ringBox = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
+    private val errorBox = TextView(ctx).apply {
+        setTextColor(Color.WHITE)
+        textSize = 12f
+        maxWidth = dp(170)
+        setPadding(dp(6), dp(4), dp(6), dp(4))
+    }
+    private val content = LinearLayout(ctx).apply {
         orientation = LinearLayout.VERTICAL
         setPadding(dp(10), dp(14), dp(10), dp(14))
-        // ponytail: no public API blurs behind an overlay window, so the glass is a tinted, slightly darker pane.
-        background = GradientDrawable(
-            GradientDrawable.Orientation.TOP_BOTTOM,
-            intArrayOf(0xD03C3F48.toInt(), 0xC822242A.toInt()),
-        ).apply {
-            cornerRadius = 40 * d
-            setStroke(dp(1), 0x47FFFFFF)
+        addView(ringBox)
+        addView(errorBox)
+    }
+
+    /**
+     * A Dialog rather than a bare view: only a Window can blur what is behind
+     * it (Android 12+, when the device allows cross-window blur).
+     */
+    private val panel = object : Dialog(ctx) {
+        override fun onTouchEvent(event: MotionEvent): Boolean {
+            if (event.action == MotionEvent.ACTION_OUTSIDE) hidePanel()
+            return false
         }
-        setOnTouchListener { _, e ->
-            if (e.action == MotionEvent.ACTION_OUTSIDE) hidePanel()
-            false
+    }.apply {
+        setContentView(content)
+        window!!.apply {
+            setType(WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY)
+            clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+            addFlags(
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                    WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
+                    WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH or
+                    WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+            )
+            setLayout(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            setGravity(Gravity.TOP or Gravity.START)
+            setWindowAnimations(0)
         }
     }
-    private val bar = EdgeBar(ctx).apply { onRight = this@Overlay.right }
 
-    private val panelLp = params(
-        WindowManager.LayoutParams.WRAP_CONTENT,
-        WindowManager.LayoutParams.WRAP_CONTENT,
-        WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH,
-    )
-    private val barLp = params(dp(44), dp(180), 0).apply {
+    private val bar = EdgeBar(ctx).apply { onRight = this@Overlay.right }
+    private val barLp = WindowManager.LayoutParams(
+        dp(44), dp(180),
+        WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+        WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+        PixelFormat.TRANSLUCENT,
+    ).apply {
+        gravity = Gravity.TOP or Gravity.START
         y = prefs.getInt("bar_y", dp(240))
     }
-
-    private fun params(w: Int, h: Int, extra: Int) = WindowManager.LayoutParams(
-        w, h,
-        WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-        WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
-            WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS or extra,
-        PixelFormat.TRANSLUCENT,
-    ).apply { gravity = Gravity.TOP or Gravity.START }
 
     private val screenW get() = ctx.resources.displayMetrics.widthPixels
     private val screenH get() = ctx.resources.displayMetrics.heightPixels
 
     init {
         bar.setOnTouchListener(BarTouch())
+        applyGlass()
     }
 
-    fun show(json: JSONObject?) {
-        if (!Settings.canDrawOverlays(ctx)) return
-        if (json == null) {
-            rings.values.forEach { it.stale = true; it.invalidate() }
-            refreshBar()
-            return
+    /** More see-through when the system can blur behind it, denser when it cannot. */
+    private fun applyGlass() {
+        val blur = Build.VERSION.SDK_INT >= 31 && wm.isCrossWindowBlurEnabled
+        val glass = GradientDrawable(
+            GradientDrawable.Orientation.TOP_BOTTOM,
+            if (blur) intArrayOf(0x6648494F, 0x4D1C1E24) else intArrayOf(0xD03C3F48.toInt(), 0xC822242A.toInt()),
+        ).apply {
+            cornerRadius = 40 * d
+            setStroke(dp(1), 0x47FFFFFF)
         }
-        val pcStale = nowSec() - json.optLong("updated_unix") > UsageService.STALE_SEC
+        panel.window!!.setBackgroundDrawable(glass)
+        if (blur) panel.window!!.setBackgroundBlurRadius(dp(40))
+    }
+
+    fun show(json: JSONObject?, link: Link) {
+        if (!Settings.canDrawOverlays(ctx)) return
+        this.link = link
+        if (json != null) updateRings(json)
+        ringBox.visibility = if (link.ok) View.VISIBLE else View.GONE
+        errorBox.visibility = if (link.ok) View.GONE else View.VISIBLE
+        errorBox.text = "${link.title}\n${link.hint}".trim()
+        refreshBar()
+        if (!started) {
+            started = true
+            barLp.x = edgeX()
+            wm.addView(bar, barLp)
+        }
+        if (panelShown) placePanel(animate = false)
+    }
+
+    private fun updateRings(json: JSONObject) {
         val data = json.optJSONObject("data")
         val seen = mutableSetOf<String>()
         PROVIDERS.forEach { p ->
@@ -251,21 +309,15 @@ class Overlay(private val ctx: Context) {
             rings.getOrPut(p.key) { addRing(p) }.apply {
                 session = s
                 weekly = w
-                stale = pcStale || usage.optBoolean("stale")
+                stale = usage.optBoolean("stale")
                 invalidate()
             }
         }
-        (rings.keys - seen).forEach { panel.removeView(rings.remove(it)) }
-        refreshBar()
-        if (!started) {
-            started = true
-            barLp.x = edgeX()
-            wm.addView(bar, barLp)
-        }
+        (rings.keys - seen).forEach { ringBox.removeView(rings.remove(it)) }
     }
 
     fun clear() {
-        if (panelShown) wm.removeView(panel)
+        if (panelShown) panel.dismiss()
         if (started) wm.removeView(bar)
         panelShown = false
         started = false
@@ -278,70 +330,86 @@ class Overlay(private val ctx: Context) {
             prefs.edit().putString("sel", p.key).apply()
             refreshBar()
         }
-        panel.addView(view, LinearLayout.LayoutParams(
+        ringBox.addView(view, LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
-        ).apply { if (panel.childCount > 0) topMargin = dp(8) })
+        ).apply { if (ringBox.childCount > 0) topMargin = dp(8) })
         return view
     }
 
     private fun refreshBar() {
         val key = prefs.getString("sel", null)?.takeIf { it in rings } ?: rings.keys.firstOrNull()
         rings.forEach { (k, v) -> v.picked = k == key; v.invalidate() }
-        val ring = rings[key] ?: return
-        bar.color = ring.provider.fill
-        bar.used = ((ring.weekly?.pct ?: 0.0) / 100.0).toFloat().coerceIn(0f, 1f)
-        bar.elapsed = ring.weekly?.elapsed(WEEK_SEC) ?: 0f
-        bar.alpha = if (ring.stale) 0.45f else 1f
+        val ring = rings[key]
+        bar.broken = !link.ok || ring == null
+        if (ring != null) {
+            bar.color = ring.provider.fill
+            bar.used = ((ring.weekly?.pct ?: 0.0) / 100.0).toFloat().coerceIn(0f, 1f)
+            bar.elapsed = ring.weekly?.elapsed(WEEK_SEC) ?: 0f
+        }
         bar.invalidate()
     }
 
     private fun edgeX() = if (right) screenW - barLp.width else 0
 
-    private fun showPanel() {
-        if (panelShown || rings.isEmpty()) return
-        panelShown = true
-        panel.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED)
-        val w = panel.measuredWidth
-        val h = panel.measuredHeight
-        panelLp.y = (barLp.y + barLp.height / 2 - h / 2).coerceIn(dp(20), maxOf(dp(20), screenH - h - dp(20)))
-        val from = if (right) screenW else -w
+    private fun panelSize(): Pair<Int, Int> {
+        content.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED)
+        return content.measuredWidth to content.measuredHeight
+    }
+
+    private fun placePanel(animate: Boolean) {
+        val (w, h) = panelSize()
+        val lp = panel.window!!.attributes
+        lp.y = (barLp.y + barLp.height / 2 - h / 2).coerceIn(dp(20), maxOf(dp(20), screenH - h - dp(20)))
         val to = if (right) screenW - w - dp(10) else dp(10)
-        panelLp.x = from
-        panel.alpha = 0f
-        wm.addView(panel, panelLp)
-        bar.visibility = View.INVISIBLE
+        if (!animate) {
+            lp.x = to
+            panel.window!!.attributes = lp
+            return
+        }
+        val from = if (right) screenW else -w
+        lp.x = from
+        panel.window!!.attributes = lp
+        content.alpha = 0f
         slide(from, to, 1f) {}
+    }
+
+    private fun showPanel() {
+        if (panelShown) return
+        panelShown = true
+        panel.show()
+        placePanel(animate = true)
+        bar.visibility = View.INVISIBLE
     }
 
     private fun hidePanel() {
         if (!panelShown) return
         panelShown = false
-        val to = if (right) screenW else -panel.width
-        slide(panelLp.x, to, 0f) {
-            wm.removeView(panel)
+        val (w, _) = panelSize()
+        val to = if (right) screenW else -w
+        slide(panel.window!!.attributes.x, to, 0f) {
+            panel.dismiss()
             bar.visibility = View.VISIBLE
         }
     }
 
     private fun slide(from: Int, to: Int, alphaTo: Float, end: () -> Unit) {
-        val alphaFrom = panel.alpha
+        val alphaFrom = content.alpha
         ValueAnimator.ofFloat(0f, 1f).apply {
             duration = 380
             interpolator = DecelerateInterpolator(2f)
             addUpdateListener {
                 val t = it.animatedValue as Float
-                panelLp.x = (from + (to - from) * t).toInt()
-                panel.alpha = alphaFrom + (alphaTo - alphaFrom) * t
-                if (panel.isAttachedToWindow) wm.updateViewLayout(panel, panelLp)
+                val lp = panel.window!!.attributes
+                lp.x = (from + (to - from) * t).toInt()
+                content.alpha = alphaFrom + (alphaTo - alphaFrom) * t
+                if (panel.isShowing) panel.window!!.attributes = lp
             }
-            doOnEnd(end)
+            addListener(object : AnimatorListenerAdapter() {
+                override fun onAnimationEnd(animation: Animator) = end()
+            })
             start()
         }
     }
-
-    private fun ValueAnimator.doOnEnd(end: () -> Unit) = addListener(object : android.animation.AnimatorListenerAdapter() {
-        override fun onAnimationEnd(animation: android.animation.Animator) = end()
-    })
 
     private inner class BarTouch : View.OnTouchListener {
         private var downX = 0f
@@ -352,7 +420,7 @@ class Overlay(private val ctx: Context) {
         private var cancelled = false
         private val liftNow = Runnable {
             lifted = true
-            bar.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
+            bar.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
             ValueAnimator.ofFloat(0f, 1f).apply {
                 duration = 220
                 interpolator = OvershootInterpolator(2f)

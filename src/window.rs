@@ -1394,6 +1394,22 @@ fn total_widget_width() -> i32 {
         .unwrap_or(1)
 }
 
+/// Force-ends every other process running this same exe.
+fn kill_other_instances() {
+    use std::os::windows::process::CommandExt;
+    let Some(image) = std::env::current_exe()
+        .ok()
+        .and_then(|path| path.file_name().map(|name| name.to_string_lossy().into_owned()))
+    else {
+        return;
+    };
+    let _ = std::process::Command::new("taskkill")
+        .args(["/F", "/FI", &format!("IMAGENAME eq {image}"), "/FI"])
+        .arg(format!("PID ne {}", std::process::id()))
+        .creation_flags(0x0800_0000) // CREATE_NO_WINDOW
+        .status();
+}
+
 pub fn run() {
     let run_args: Vec<String> = std::env::args().collect();
     let open_dashboard_on_start = run_args.iter().any(|argument| argument == "--dashboard");
@@ -1431,13 +1447,23 @@ pub fn run() {
                             return;
                         }
                     } else {
-                        if open_dashboard_on_start {
-                            if let Err(error) = crate::dashboard::request_from_existing_monitor() {
-                                crate::dashboard::report_launch_failure(HWND::default(), &error);
-                            }
+                        if open_dashboard_on_start
+                            && crate::dashboard::request_from_existing_monitor().is_ok()
+                        {
+                            diagnose::log("startup aborted: another instance is already running");
+                            return;
                         }
-                        diagnose::log("startup aborted: another instance is already running");
-                        return;
+                        // Opening the app again restarts it, so a frozen instance
+                        // never blocks the user from getting the monitor back.
+                        diagnose::log("startup: replacing the running instance");
+                        kill_other_instances();
+                        let wait_result = WaitForSingleObject(h, 10_000);
+                        if wait_result != WAIT_OBJECT_0 && wait_result != WAIT_ABANDONED {
+                            diagnose::log(format!(
+                                "startup aborted: previous instance did not exit ({wait_result:?})"
+                            ));
+                            return;
+                        }
                     }
                 }
                 h

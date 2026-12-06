@@ -9,6 +9,7 @@ import android.provider.Settings
 import android.text.InputType
 import android.view.View
 import android.widget.Button
+import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -44,6 +45,11 @@ class MainActivity : Activity() {
                 finish()
             }
         }
+        val boot = CheckBox(this).apply {
+            text = "Jalan otomatis saat HP menyala"
+            isChecked = prefs.getBoolean(UsageService.KEY_BOOT, true)
+            setOnCheckedChangeListener { _, on -> prefs.edit().putBoolean(UsageService.KEY_BOOT, on).apply() }
+        }
         val stop = Button(this).apply {
             text = "Sembunyikan cincin"
             setOnClickListener { UsageService.stop(this@MainActivity) }
@@ -52,12 +58,13 @@ class MainActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             setPadding(pad, pad, pad, pad)
             addView(TextView(this@MainActivity).apply {
-                text = "Alamat monitor PC (IP Tailscale PC, port 8765):"
+                text = "Alamat PC di Tailscale (nama PC atau IP, port 8765):"
             })
             addView(url)
             addView(grant)
             addView(save)
             addView(stop)
+            addView(boot)
             addView(TextView(this@MainActivity).apply {
                 setPadding(0, pad, 0, 0)
                 text = "Cincin dalam: limit 5 jam. Cincin luar: limit 7 hari. Tengah: sisa waktu reset 5 jam.\n" +
